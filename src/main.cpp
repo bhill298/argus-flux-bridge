@@ -110,18 +110,21 @@ void get_temperatures(argus_monitor::data_api::ArgusMonitorData const& new_senso
         std::cerr << "Couldn't find CPU temperature sensors" << std::endl;
     }
 
-    // get GPU temperature
-    // index 0-1 from SENSOR_TYPE_GPU_TEMPERATURE is GPU 0 temp and hotspot,
-    // 2-3 is GPU 1 temp and hotspot, etc.; each has a GPU_NAME associated with it
-    // just get the first one for now
     if (new_sensor_data.SensorCount[argus_monitor::data_api::SENSOR_TYPE_GPU_TEMPERATURE] > 0) {
-        // get the first GPU temp
+        // iterate over all gpus, then get the max temperature
         uint32_t offset = new_sensor_data.OffsetForSensorType[argus_monitor::data_api::SENSOR_TYPE_GPU_TEMPERATURE];
-        gpu_temp = new_sensor_data.SensorData[offset].Value;
-        if (g_output_enabled) {
-            // Get the first GPU name
-            offset = new_sensor_data.OffsetForSensorType[argus_monitor::data_api::SENSOR_TYPE_GPU_NAME];
-            gpu_name = new_sensor_data.SensorData[offset].Label;
+        uint32_t name_offset = new_sensor_data.OffsetForSensorType[argus_monitor::data_api::SENSOR_TYPE_GPU_NAME];
+        for (int i = 0, cur_index = 0; i < new_sensor_data.SensorCount[argus_monitor::data_api::SENSOR_TYPE_GPU_TEMPERATURE]; i++) {
+            auto data = new_sensor_data.SensorData[offset + i];
+            // the sensor index gives the gpu number; each gpu may have multiple sensors
+            // check the first sensor for each gpu (usually the first one is core temp, the second is hotspot)
+            if (data.SensorIndex >= cur_index) {
+                if (data.Value > gpu_temp) {
+                    gpu_temp = data.Value;
+                    gpu_name = new_sensor_data.SensorData[name_offset + data.SensorIndex].Label;
+                }
+                cur_index++;
+            }
         }
     }
     else {
